@@ -10,6 +10,7 @@ import {
   INCOME_SOURCES,
   nextFirstOfMonth,
   resolveAmount,
+  restOfMonth,
   type QuickSetupInput
 } from "@/lib/finance/quick-setup";
 
@@ -84,6 +85,26 @@ describe("building a plan from quick setup", () => {
     expect(plan.incomes.find((income) => income.id === "income-family")?.estimated).toBe(false);
     expect(plan.expenses.find((expense) => expense.id === "expense-phone")?.estimated).toBe(false);
     expect(countEstimates(plan)).toBe(4); // checking, job, rent, tuition
+  });
+
+  it("plans the rest of this month for groceries and gas, which can't wait for the next 1st", () => {
+    const plan = buildQuickPlan(
+      { ...input, bills: { ...input.bills, groceries: { kind: "exact", value: 300 }, transportation: { kind: "range", index: 1 } } },
+      today
+    );
+    const rest = plan.expenses.filter((expense) => expense.id.endsWith("-rest-of-month"));
+
+    // Oct 25-31 is 7 of 31 days, rounded up: groceries $300 -> $68, gas $150 -> $34. Rent and phone are due on a date.
+    expect(rest).toEqual([
+      expect.objectContaining({ name: "Groceries (rest of October)", amount: 68, startDate: today, recurring: false, estimated: false }),
+      expect.objectContaining({ name: "Gas, transit & rides (rest of October)", amount: 34, startDate: today, recurring: false, estimated: true })
+    ]);
+    expect(plan.expenses.find((expense) => expense.id === "expense-groceries")?.startDate).toBe("2026-11-01");
+  });
+
+  it("skips the rest-of-month item on the 1st and stops it at the semester's end", () => {
+    expect(restOfMonth(300, "2026-11-01", "2026-12-15")).toBeNull();
+    expect(restOfMonth(300, "2026-10-25", "2026-10-28")).toMatchObject({ amount: 39, daysLeft: 4, daysInMonth: 31 }); // 300 x 4/31
   });
 
   it("keeps tuition inside the semester when it ends soon", () => {

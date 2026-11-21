@@ -140,19 +140,34 @@ describe("spending past the plan", () => {
     expect(budgetImpact(state).get("big")).toBe(395.01);
     expect(categoryPace(state).find((pace) => pace.category === "Groceries")).toEqual({ category: "Groceries", planned: 300, spent: 695.01, over: 395.01 });
 
-    // Quick setup puts monthly bills on the next 1st (Dec 1 here), so November has to count too.
+  });
+
+  it("pays for a new student's first-month purchases instead of letting them vanish", () => {
+    // Set up Nov 10 with $2,000 and $400/month of groceries. Groceries repeat from Dec 1, and the rest of November
+    // is its own item: $400 x 21 of 30 days = $280.
     const quick = buildQuickPlan(
       {
-        semester: { name: "Fall 2026", startDate: "2026-08-24", endDate: "2026-12-15" },
+        semester: { name: "Fall 2026", startDate: "2026-08-24", endDate: "2026-12-18" },
         checking: { kind: "exact", value: 2000 },
         savings: 0,
-        goal: 500,
+        goal: 0,
         incomes: {},
-        bills: { groceries: { kind: "exact", value: 300 } }
+        bills: { groceries: { kind: "exact", value: 400 } }
       },
-      "2026-11-12"
+      "2026-11-10"
     );
-    expect(plannedForMonth(quick.expenses, "Groceries", "2026-11-12")).toBe(300);
+    expect(plannedForMonth(quick.expenses, "Groceries", "2026-11-10")).toBe(280);
+
+    // Ten days later, $300 of groceries has been logged: $280 is the plan's, the $20 past it comes out of the budget.
+    const later: FinanceState = {
+      ...quick,
+      semester: { ...quick.semester, currentDate: "2026-11-20" },
+      transactions: [groceries(300, "2026-11-15", { pending: true })]
+    };
+    const projection = buildProjection(later);
+    expect(projection.safeWeekly.expensesSinceBalance).toBe(280);
+    expect(projection.safeWeekly.loggedSpending).toBe(20);
+    expect(projection.safeWeekly.currentCash).toBe(1700);
   });
 
   it("uses a monthly rate for weekly items and stops after an item ends", () => {

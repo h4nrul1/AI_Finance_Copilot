@@ -1,6 +1,6 @@
 import type { Category, Expense, FinanceState, Frequency, IncomeEvent, Semester } from "@/types/finance";
 import { createBlankPlan } from "@/lib/data/blank-plan";
-import { addDays, asDate, toISODate } from "./dates";
+import { addDays, asDate, daysBetween, toISODate } from "./dates";
 import { draftExpenseToEvent, draftIncomeToEvent, type DraftItems } from "./plan-draft";
 
 /**
@@ -39,6 +39,8 @@ export interface Bill {
   amountQuestion: string;
   options: AmountOption[];
   typical: number;
+  /** Money spent a little at a time all month (groceries, gas) rather than paid on one due date. */
+  spreadOut?: boolean;
 }
 
 export const CHECKING_OPTIONS: AmountOption[] = [
@@ -174,7 +176,8 @@ export const BILLS: Bill[] = [
       { label: "$300 – $500", value: 500 },
       { label: "Over $500", value: 600 }
     ],
-    typical: 1
+    typical: 1,
+    spreadOut: true
   },
   {
     id: "transportation",
@@ -189,7 +192,8 @@ export const BILLS: Bill[] = [
       { label: "$150 – $300", value: 300 },
       { label: "Over $300", value: 350 }
     ],
-    typical: 1
+    typical: 1,
+    spreadOut: true
   },
   {
     id: "car",
@@ -265,6 +269,27 @@ function startDateFor(frequency: Frequency | "one-time", today: string) {
   return frequency === "monthly" ? nextFirstOfMonth(today) : today;
 }
 
+/**
+ * Monthly bills start on the next 1st, but a student setting up mid-month still buys groceries and gas for the rest
+ * of this month. This is that spending: the monthly amount for the days left in the month (through the semester's end,
+ * if sooner), rounded up to the dollar. Without it, nothing in the plan pays for those purchases.
+ */
+export function restOfMonth(monthlyAmount: number, today: string, semesterEnd: string) {
+  if (today.endsWith("-01")) return null; // The monthly item already starts today.
+  const date = asDate(today);
+  const monthEnd = toISODate(new Date(date.getFullYear(), date.getMonth() + 1, 0, 12));
+  const through = [monthEnd, semesterEnd].sort()[0];
+  if (through < today) return null;
+  const daysInMonth = Number(monthEnd.slice(8));
+  const daysLeft = daysBetween(today, through) + 1;
+  return {
+    amount: Math.ceil((monthlyAmount * daysLeft) / daysInMonth),
+    daysLeft,
+    daysInMonth,
+    month: date.toLocaleString("en-US", { month: "long" })
+  };
+}
+
 function cadence(frequency: Frequency | "one-time") {
   return frequency === "one-time" ? { recurring: false } : { recurring: true, frequency };
 }
@@ -303,7 +328,7 @@ export function buildQuickPlan(input: QuickSetupInput, today: string, name = "",
       bill.id === "tuition"
         ? [toISODate(addDays(asDate(today), 30)), input.semester.endDate].sort()[0]
         : startDateFor(bill.frequency, today);
-    return [
+    const items: Expense[] = [
       {
         id: `expense-${bill.id}`,
         name: bill.label,
@@ -315,6 +340,20 @@ export function buildQuickPlan(input: QuickSetupInput, today: string, name = "",
         estimated: amount.estimated
       }
     ];
+    const rest = bill.spreadOut ? restOfMonth(amount.value, today, input.semester.endDate) : null;
+    if (rest && rest.amount > 0) {
+      items.push({
+        id: `expense-${bill.id}-rest-of-month`,
+        name: `${bill.label} (rest of ${rest.month})`,
+        category: bill.category,
+        amount: rest.amount,
+        startDate: today,
+        recurring: false,
+        required: bill.required,
+        estimated: amount.estimated
+      });
+    }
+    return items;
   });
 
   return {
