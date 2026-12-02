@@ -12,6 +12,7 @@ import type { CopilotDetail } from "@/lib/ai/tool-registry";
 import {
   chatTitle,
   deleteSessionChat,
+  historyForRequest,
   newChatId,
   readSessionChats,
   saveSessionChat,
@@ -210,15 +211,7 @@ function CopilotChat({ owner, accountUserId }: { owner: string; accountUserId: s
     const chatId = activeRef.current.id ?? newChatId();
     const before = activeRef.current.messages;
     const userMessage: Message = { id: `u-${Date.now()}`, role: "user", content: question };
-    // Prior turns, plus which tools ran with what inputs, let the model resolve follow-ups like "what about $300 instead?".
-    const history = before
-      .filter((message) => message.id !== "welcome")
-      .map(({ role, content, toolCalls }) => ({
-        role,
-        content: toolCalls?.length
-          ? `${content}\n[Tools used: ${toolCalls.map((call) => `${call.name} ${JSON.stringify(call.input)}`).join("; ")}]`
-          : content
-      }));
+    const history = historyForRequest(before);
     const asked = [...before, userMessage];
     show(chatId, asked);
     persist(chatId, asked, true);

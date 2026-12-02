@@ -9,6 +9,29 @@ export const MAX_SAVED_MESSAGES = 60;
 export const MAX_LISTED_CHATS = 30;
 const TITLE_LENGTH = 60;
 
+/** The parts of a saved message the copilot needs to understand follow-up questions. */
+export interface HistoryMessage {
+  id?: string;
+  role: "user" | "assistant";
+  content: string;
+  toolCalls?: Array<{ name: string; input: Record<string, unknown>; ok: boolean }>;
+}
+
+/**
+ * The earlier turns sent with a new question. Which tools ran, with what inputs, lets the model resolve follow-ups
+ * like "what about $300 instead?".
+ */
+export function historyForRequest(messages: HistoryMessage[]) {
+  return messages
+    .filter((message) => message.id !== "welcome")
+    .map(({ role, content, toolCalls }) => ({
+      role,
+      content: toolCalls?.length
+        ? `${content}\n[Tools used: ${toolCalls.map((call) => `${call.name} ${JSON.stringify(call.input)}`).join("; ")}]`
+        : content
+    }));
+}
+
 export interface ChatSummary {
   id: string;
   title: string;

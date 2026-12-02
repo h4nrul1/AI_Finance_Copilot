@@ -6,7 +6,8 @@
  * the recomputed output is exactly what the model saw, and the production answer shape doesn't have to grow.
  */
 import type { FinanceState, ScenarioSummary } from "@/types/finance";
-import type { ChatTurn, CopilotAnswer } from "@/lib/ai/copilot";
+import type { CopilotAnswer } from "@/lib/ai/copilot";
+import type { HistoryMessage } from "@/lib/ai/chat-history";
 import { executeTool } from "@/lib/ai/tool-registry";
 
 // ---------------------------------------------------------------------------
@@ -99,7 +100,8 @@ export interface EvalCase {
   why: string;
   tags: string[];
   question: string;
-  history?: ChatTurn[];
+  /** Earlier messages, as the app saves them (tool calls included). */
+  history?: HistoryMessage[];
   /** Defaults to the demo plan. */
   state?: FinanceState;
   expect: Expectation;
@@ -242,8 +244,12 @@ export function extractClaims(message: string): Claim[] {
 /** Whole-dollar rounding (and cents) of a grounded number is fine; anything else counts as a number the model made up. */
 const DOLLAR_TOLERANCE = 1;
 
-export function gradeGrounding(state: FinanceState, answer: CopilotAnswer, question: string, history: ChatTurn[] = []): CheckResult {
-  const grounded = recomputeOutputs(state, answer).flatMap(({ call, output }) => collectNumbers(output, collectNumbers(call.input, [])));
+export function gradeGrounding(state: FinanceState, answer: CopilotAnswer, question: string, history: HistoryMessage[] = []): CheckResult {
+  // Tool calls from earlier turns count too: their results are part of the conversation.
+  const earlierCalls = history.flatMap((turn) => turn.toolCalls ?? []);
+  const grounded = recomputeOutputs(state, { ...answer, toolCalls: [...earlierCalls, ...answer.toolCalls] }).flatMap(({ call, output }) =>
+    collectNumbers(output, collectNumbers(call.input, []))
+  );
   grounded.push(...numbersInText(question), ...history.flatMap((turn) => numbersInText(turn.content)));
   const known = grounded.map(Math.abs);
 

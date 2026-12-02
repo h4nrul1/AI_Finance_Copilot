@@ -99,6 +99,9 @@ describe("eval dataset", () => {
     for (const testCase of cases) {
       testCase.history?.forEach((turn, index) => expect(turn.role, testCase.id).toBe(index % 2 === 0 ? "user" : "assistant"));
       if (testCase.history?.length) expect(testCase.history.at(-1)?.role, testCase.id).toBe("assistant");
+      for (const call of testCase.history?.flatMap((turn) => turn.toolCalls ?? []) ?? []) {
+        expect(executeTool(testCase.state ?? demoState, call.name, call.input).ok, `${testCase.id}: ${call.name}`).toBe(true);
+      }
     }
   });
 

@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { demoState } from "@/lib/data/seed";
 import { mockCopilot, runOpenAICopilot, type CopilotAnswer } from "@/lib/ai/copilot";
+import { historyForRequest } from "@/lib/ai/chat-history";
 import { cases } from "./cases";
 import { gradeAnswer, type CheckResult, type EvalCase } from "./graders";
 
@@ -68,7 +69,8 @@ async function ask(testCase: EvalCase): Promise<CopilotAnswer> {
   const state = testCase.state ?? demoState;
   if (target === "offline") return mockCopilot(testCase.question, state);
   // Calls the model path directly: askFinancialCopilot would hide model failures behind the offline fallback.
-  return runOpenAICopilot(apiKey, testCase.question, state, testCase.history ?? []);
+  // History goes through the same conversion the app uses before sending it.
+  return runOpenAICopilot(apiKey, testCase.question, state, historyForRequest(testCase.history ?? []));
 }
 
 const selected = cases.filter((testCase) => !only || testCase.id.includes(only) || testCase.tags.includes(only));
