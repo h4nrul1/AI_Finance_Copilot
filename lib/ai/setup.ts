@@ -62,7 +62,7 @@ export async function extractExtrasWithOpenAI(
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+      model: process.env.OPENAI_MODEL || "gpt-4o-mini",
       temperature: 0,
       messages: [
         { role: "system", content: EXTRAS_SYSTEM_PROMPT },

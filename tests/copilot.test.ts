@@ -129,7 +129,10 @@ describe("verdict-first answers", () => {
 });
 
 describe("OpenAI tool-calling loop", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
 
   it("executes the tool the model picks and returns the model's explanation", async () => {
     const replies = [
@@ -164,5 +167,17 @@ describe("OpenAI tool-calling loop", () => {
     const secondRequest = JSON.parse((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body as string);
     const toolMessage = secondRequest.messages.find((message: { role: string }) => message.role === "tool");
     expect(JSON.parse(toolMessage.content).withChange.endingCash).toBe(3115);
+  });
+
+  it("falls back to the default model when OPENAI_MODEL is set but empty", async () => {
+    // GitHub Actions sets `OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}` to "" when the repo variable doesn't exist.
+    vi.stubEnv("OPENAI_MODEL", "");
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: "ETFs are funds." } }] })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await runOpenAICopilot("test-key", "What is an ETF?", demoState, []);
+
+    const request = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    expect(request.model).toBe("gpt-4o-mini");
   });
 });

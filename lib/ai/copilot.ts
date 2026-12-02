@@ -249,7 +249,7 @@ async function callOpenAI(apiKey: string, messages: OpenAIMessage[], state: Fina
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+      model: process.env.OPENAI_MODEL || "gpt-4o-mini",
       messages,
       tools: buildToolDefinitions(state),
       tool_choice: "auto",

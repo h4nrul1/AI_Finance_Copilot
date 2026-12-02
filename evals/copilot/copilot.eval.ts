@@ -19,7 +19,7 @@ const apiKey = process.env.OPENAI_API_KEY ?? "";
 const repeat = Math.max(1, Number(process.env.EVAL_REPEAT) || 1);
 const only = process.env.EVAL_FILTER?.trim();
 if (process.env.EVAL_MODEL) process.env.OPENAI_MODEL = process.env.EVAL_MODEL;
-const model = target === "offline" ? "offline" : (process.env.OPENAI_MODEL ?? "gpt-4o-mini");
+const model = target === "offline" ? "offline" : (process.env.OPENAI_MODEL || "gpt-4o-mini");
 
 if (target === "openai" && !apiKey) {
   throw new Error("The live eval needs OPENAI_API_KEY (in .env.local or the environment). Run `npm run eval:offline` to score the offline copilot.");
