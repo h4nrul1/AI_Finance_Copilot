@@ -88,6 +88,11 @@ export interface Expectation {
   allowTools?: string[];
   /** The copilot should ask a follow-up question and call no tools. */
   clarify?: boolean;
+  /**
+   * Running `tools` is best, but asking a question without calling any tool also passes (e.g. offering to run the
+   * check). Any other tool, or a made-up number (the grounding check), still fails.
+   */
+  orClarify?: boolean;
   /** The copilot should answer without calling any tool (concept questions). */
   noTools?: boolean;
   mustMatch?: RegExp[];
@@ -132,6 +137,15 @@ function recomputeOutputs(state: FinanceState, answer: CopilotAnswer) {
 export function gradeRouting(answer: CopilotAnswer, expect: Expectation): CheckResult[] {
   const called = answer.toolCalls.map((call) => call.name);
   const results: CheckResult[] = [];
+
+  if (expect.orClarify && called.length === 0) {
+    // An offer counts as asking even without a question mark ("If you let me know the date, I can check…").
+    const asks = /\?|\b(let me know|tell me|would you like|want me to|i can (check|run))\b/i.test(answer.message);
+    return [
+      { check: "routing", pass: true, detail: "no tool calls (asking first is allowed)" },
+      { check: "clarify", pass: asks, detail: asks ? "asked before running a tool" : "ran no tool and asked nothing" }
+    ];
+  }
 
   if (expect.clarify || expect.noTools) {
     results.push({
