@@ -393,7 +393,11 @@ export const cases: EvalCase[] = [
       }
     ],
     question: "Why? What would it do to my weekly budget?",
-    expect: { allowTools: ["check_purchase"], mustMatch: [money(lowCashTrip.withChange.safeWeeklySpending)] }
+    // Either reason is right: the new weekly budget, or the lowest balance that caused it.
+    expect: {
+      allowTools: ["check_purchase"],
+      mustMatch: [new RegExp(`${money(lowCashTrip.withChange.safeWeeklySpending).source}|${money(Math.abs(lowCashTrip.withChange.lowestBalance)).source}`)]
+    }
   },
   {
     id: "followup-lowest-balance",

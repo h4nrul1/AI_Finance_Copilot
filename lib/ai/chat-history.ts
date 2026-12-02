@@ -18,18 +18,16 @@ export interface HistoryMessage {
 }
 
 /**
- * The earlier turns sent with a new question. Which tools ran, with what inputs, lets the model resolve follow-ups
- * like "what about $300 instead?".
+ * The earlier turns sent with a new question, with the tool calls each answer made. The server reruns those calls
+ * so the model sees their results, which follow-ups like "what would my weekly budget be after that?" need.
  */
 export function historyForRequest(messages: HistoryMessage[]) {
   return messages
     .filter((message) => message.id !== "welcome")
-    .map(({ role, content, toolCalls }) => ({
-      role,
-      content: toolCalls?.length
-        ? `${content}\n[Tools used: ${toolCalls.map((call) => `${call.name} ${JSON.stringify(call.input)}`).join("; ")}]`
-        : content
-    }));
+    .map(({ role, content, toolCalls }) => {
+      const calls = (toolCalls ?? []).filter((call) => call.ok).map(({ name, input }) => ({ name, input }));
+      return calls.length ? { role, content, toolCalls: calls } : { role, content };
+    });
 }
 
 export interface ChatSummary {

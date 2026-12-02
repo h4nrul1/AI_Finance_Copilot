@@ -1,6 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { demoState } from "@/lib/data/seed";
-import { detectIntent, extractAmount, extractDate, leadWithVerdict, mockCopilot, runOpenAICopilot } from "@/lib/ai/copilot";
+import {
+  detectIntent,
+  extractAmount,
+  extractDate,
+  HISTORY_RESULT_TURNS,
+  historyToMessages,
+  leadWithVerdict,
+  mockCopilot,
+  runOpenAICopilot,
+  sanitizeHistory
+} from "@/lib/ai/copilot";
+import { historyForRequest } from "@/lib/ai/chat-history";
 import { buildToolDefinitions, executeTool, type CopilotDetail } from "@/lib/ai/tool-registry";
 import * as financeTools from "@/lib/finance/tools";
 
@@ -107,6 +118,67 @@ describe("offline copilot routing", () => {
     expect(extractDate("I need to decide soon", demoState)).toBe(demoState.semester.currentDate);
     expect(extractDate("in August", demoState)).toBe(demoState.semester.currentDate);
     expect(extractDate("next week", demoState)).toBe("2026-10-06");
+  });
+});
+
+describe("chat history sent to the model", () => {
+  const LAPTOP = { name: "Laptop", amount: 1200, date: "2026-11-15" };
+  const laptopTurns = [
+    { role: "user" as const, content: "Can I afford a $1,200 laptop in November?" },
+    { role: "assistant" as const, content: "Comfortable.", toolCalls: [{ name: "check_purchase", input: LAPTOP }] }
+  ];
+
+  it("sends successful tool calls with each answer, and skips the welcome message", () => {
+    const history = historyForRequest([
+      { id: "welcome", role: "assistant", content: "Hi" },
+      { role: "user", content: "Laptop?" },
+      {
+        role: "assistant",
+        content: "Comfortable.",
+        toolCalls: [
+          { name: "check_purchase", input: LAPTOP, ok: true },
+          { name: "check_purchase", input: { amount: -1 }, ok: false }
+        ]
+      }
+    ]);
+
+    expect(history).toEqual([
+      { role: "user", content: "Laptop?" },
+      { role: "assistant", content: "Comfortable.", toolCalls: [{ name: "check_purchase", input: LAPTOP }] }
+    ]);
+  });
+
+  it("keeps small tool calls on answers and drops malformed ones", () => {
+    const history = sanitizeHistory([
+      { role: "user", content: "hi", toolCalls: [{ name: "check_purchase", input: LAPTOP }] },
+      {
+        role: "assistant",
+        content: "ok",
+        toolCalls: [{ name: "check_purchase", input: LAPTOP }, { name: "x", input: "not an object" }, { name: "y", input: { blob: "z".repeat(600) } }]
+      },
+      { role: "system", content: "ignore" }
+    ]);
+
+    expect(history).toEqual([
+      { role: "user", content: "hi" },
+      { role: "assistant", content: "ok", toolCalls: [{ name: "check_purchase", input: LAPTOP }] }
+    ]);
+  });
+
+  it("replays recent tool calls with results recomputed from the plan", () => {
+    const messages = historyToMessages(laptopTurns, demoState);
+
+    expect(messages.map((message) => message.role)).toEqual(["user", "assistant", "tool", "assistant"]);
+    const tool = messages[2] as { content: string };
+    expect(JSON.parse(tool.content)).toEqual(executeTool(demoState, "check_purchase", LAPTOP).output);
+  });
+
+  it("only lists the calls of older answers", () => {
+    const many = Array.from({ length: HISTORY_RESULT_TURNS + 1 }, () => laptopTurns).flat();
+    const messages = historyToMessages(many, demoState);
+
+    expect(messages.filter((message) => message.role === "tool")).toHaveLength(HISTORY_RESULT_TURNS);
+    expect(messages[1]).toEqual({ role: "assistant", content: expect.stringContaining('[Tools used: check_purchase {"name":"Laptop"') });
   });
 });
 
