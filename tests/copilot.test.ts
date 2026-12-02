@@ -12,6 +12,7 @@ import {
   sanitizeHistory
 } from "@/lib/ai/copilot";
 import { historyForRequest } from "@/lib/ai/chat-history";
+import { DEFAULT_OPENAI_MODEL, openAIModel } from "@/lib/ai/model";
 import { buildToolDefinitions, executeTool, type CopilotDetail } from "@/lib/ai/tool-registry";
 import * as financeTools from "@/lib/finance/tools";
 
@@ -236,5 +237,14 @@ describe("OpenAI tool-calling loop", () => {
     const secondRequest = JSON.parse((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body as string);
     const toolMessage = secondRequest.messages.find((message: { role: string }) => message.role === "tool");
     expect(JSON.parse(toolMessage.content).withChange.endingCash).toBe(3115);
+  });
+});
+
+describe("model choice", () => {
+  it("falls back to the default when OPENAI_MODEL is missing or blank", () => {
+    expect(openAIModel({})).toBe(DEFAULT_OPENAI_MODEL);
+    expect(openAIModel({ OPENAI_MODEL: "" })).toBe(DEFAULT_OPENAI_MODEL);
+    expect(openAIModel({ OPENAI_MODEL: "  " })).toBe(DEFAULT_OPENAI_MODEL);
+    expect(openAIModel({ OPENAI_MODEL: "gpt-4.1-mini" })).toBe("gpt-4.1-mini");
   });
 });

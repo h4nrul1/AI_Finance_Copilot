@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { demoState } from "@/lib/data/seed";
 import { mockCopilot, runOpenAICopilot, type CopilotAnswer } from "@/lib/ai/copilot";
 import { historyForRequest } from "@/lib/ai/chat-history";
+import { openAIModel } from "@/lib/ai/model";
 import { cases } from "./cases";
 import { gradeAnswer, type CheckResult, type EvalCase } from "./graders";
 
@@ -19,8 +20,8 @@ const target = process.env.EVAL_TARGET === "offline" ? "offline" : "openai";
 const apiKey = process.env.OPENAI_API_KEY ?? "";
 const repeat = Math.max(1, Number(process.env.EVAL_REPEAT) || 1);
 const only = process.env.EVAL_FILTER?.trim();
-if (process.env.EVAL_MODEL) process.env.OPENAI_MODEL = process.env.EVAL_MODEL;
-const model = target === "offline" ? "offline" : (process.env.OPENAI_MODEL ?? "gpt-4o-mini");
+if (process.env.EVAL_MODEL?.trim()) process.env.OPENAI_MODEL = process.env.EVAL_MODEL;
+const model = target === "offline" ? "offline" : openAIModel();
 
 if (target === "openai" && !apiKey) {
   throw new Error("The live eval needs OPENAI_API_KEY (in .env.local or the environment). Run `npm run eval:offline` to score the offline copilot.");

@@ -1,5 +1,6 @@
 import { thanksgivingDate } from "@/lib/finance/dates";
 import { DRAFT_FREQUENCIES, EXPENSE_CATEGORIES, validateItems, type DraftItems } from "@/lib/finance/plan-draft";
+import { openAIModel } from "./model";
 
 const OPENAI_TIMEOUT_MS = 30_000;
 
@@ -62,7 +63,7 @@ export async function extractExtrasWithOpenAI(
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+      model: openAIModel(),
       temperature: 0,
       messages: [
         { role: "system", content: EXTRAS_SYSTEM_PROMPT },

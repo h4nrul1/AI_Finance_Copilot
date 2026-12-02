@@ -2,6 +2,7 @@ import type { FinanceState } from "@/types/finance";
 import { addDays, asDate, toISODate } from "@/lib/finance/dates";
 import { formatCurrency } from "@/lib/utils";
 import { buildStudentContext, FINANCIAL_COPILOT_SYSTEM_PROMPT } from "./prompts";
+import { openAIModel } from "./model";
 import { buildToolDefinitions, executeTool, type CopilotDetail, type ToolExecution } from "./tool-registry";
 
 export interface ChatTurn {
@@ -289,7 +290,7 @@ async function callOpenAI(apiKey: string, messages: OpenAIMessage[], state: Fina
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+      model: openAIModel(),
       messages,
       tools: buildToolDefinitions(state),
       tool_choice: "auto",
