@@ -10,22 +10,28 @@ const MONTHLY_RATE: Record<Frequency, number> = { monthly: 1, biweekly: 26 / 12,
 
 /**
  * What the plan sets aside for one category in the calendar month around `date`. A repeating expense counts at its
- * monthly rate ($75 a week is about $325 a month) for every month it covers, including the month before its first
- * payment: setup puts monthly bills on the next 1st, but the student is already buying groceries this month.
- * A one-time expense counts in the month it's due.
+ * monthly rate ($75 a week is about $325 a month) for every month it covers. A one-time expense counts in the month
+ * it's due. When nothing in the category is planned for the month itself, a repeating item that starts next month
+ * covers it too, so a purchase just before an item's first payment (the demo's September groceries) isn't "over".
+ * Quick setup plans the rest of the current month as its own item, so its numbers come from what's really planned.
  */
 export function plannedForMonth(expenses: Expense[], category: Category, date: string) {
   const { startDate, endDate } = monthAround(date);
   const nextMonthEnd = monthAround(toISODate(addDays(asDate(endDate), 1))).endDate;
-  return roundCents(
-    expenses
-      .filter((expense) => expense.category === category)
-      .reduce((sum, expense) => {
-        if (!expense.recurring) return expense.startDate >= startDate && expense.startDate <= endDate ? sum + expense.amount : sum;
-        const covers = expense.startDate <= nextMonthEnd && (!expense.endDate || expense.endDate >= startDate);
-        return covers ? sum + expense.amount * MONTHLY_RATE[expense.frequency ?? "monthly"] : sum;
-      }, 0)
-  );
+  let thisMonth = 0;
+  let startingNextMonth = 0;
+  for (const expense of expenses) {
+    if (expense.category !== category) continue;
+    if (!expense.recurring) {
+      if (expense.startDate >= startDate && expense.startDate <= endDate) thisMonth += expense.amount;
+      continue;
+    }
+    if (expense.endDate && expense.endDate < startDate) continue;
+    const monthly = expense.amount * MONTHLY_RATE[expense.frequency ?? "monthly"];
+    if (expense.startDate <= endDate) thisMonth += monthly;
+    else if (expense.startDate <= nextMonthEnd) startingNextMonth += monthly;
+  }
+  return roundCents(thisMonth > 0 ? thisMonth : startingNextMonth);
 }
 
 /** First to last day of the calendar month a date falls in. */
