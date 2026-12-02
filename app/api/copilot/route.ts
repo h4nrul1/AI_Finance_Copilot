@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { FinanceState } from "@/types/finance";
-import { askFinancialCopilot, type ChatTurn } from "@/lib/ai/copilot";
+import { askFinancialCopilot, sanitizeHistory } from "@/lib/ai/copilot";
 import { withToday } from "@/lib/data/blank-plan";
 import { clientKey, createRateLimiter } from "@/lib/rate-limit";
 import { loadAccountPlan } from "@/lib/supabase/plan-store";
@@ -17,17 +17,6 @@ const checkRateLimit = createRateLimiter([
   { limit: 10, windowMs: 60_000 },
   { limit: 100, windowMs: 24 * 60 * 60_000 }
 ]);
-
-function sanitizeHistory(value: unknown): ChatTurn[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .filter(
-      (turn): turn is ChatTurn =>
-        !!turn && (turn.role === "user" || turn.role === "assistant") && typeof turn.content === "string" && turn.content.trim() !== ""
-    )
-    .slice(-MAX_HISTORY_TURNS)
-    .map((turn) => ({ role: turn.role, content: turn.content.slice(0, 2000) }));
-}
 
 /**
  * The plan to answer about. For a signed-in student's own plan, the copy saved in their account is used rather than
@@ -66,7 +55,7 @@ export async function POST(request: Request) {
     }
 
     const plan = await resolvePlan(body.state, userId, supabase);
-    const answer = await askFinancialCopilot(body.message.slice(0, MAX_MESSAGE_LENGTH), plan, sanitizeHistory(body.history));
+    const answer = await askFinancialCopilot(body.message.slice(0, MAX_MESSAGE_LENGTH), plan, sanitizeHistory(body.history, { maxTurns: MAX_HISTORY_TURNS }));
     return NextResponse.json(answer);
   } catch {
     return NextResponse.json(

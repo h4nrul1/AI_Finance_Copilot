@@ -2,11 +2,52 @@ import type { FinanceState } from "@/types/finance";
 import { addDays, asDate, toISODate } from "@/lib/finance/dates";
 import { formatCurrency } from "@/lib/utils";
 import { buildStudentContext, FINANCIAL_COPILOT_SYSTEM_PROMPT } from "./prompts";
+import { openAIModel } from "./model";
 import { buildToolDefinitions, executeTool, type CopilotDetail, type ToolExecution } from "./tool-registry";
 
 export interface ChatTurn {
   role: "user" | "assistant";
   content: string;
+  /** Assistant turns only: the tools that answer called successfully. */
+  toolCalls?: Array<{ name: string; input: Record<string, unknown> }>;
+}
+
+/** Earlier answers whose tool results are replayed to the model; older ones only list the calls, to save tokens. */
+export const HISTORY_RESULT_TURNS = 3;
+const MAX_HISTORY_TOOL_CALLS = 4;
+const MAX_TOOL_INPUT_LENGTH = 500;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Validates history sent by the browser: roles, text, and a few small tool calls per answer. */
+export function sanitizeHistory(value: unknown, { maxTurns = 10, maxContent = 2000 } = {}): ChatTurn[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (turn): turn is ChatTurn =>
+        isPlainObject(turn) && (turn.role === "user" || turn.role === "assistant") && typeof turn.content === "string" && turn.content.trim() !== ""
+    )
+    .slice(-maxTurns)
+    .map((turn) => {
+      const toolCalls =
+        turn.role === "assistant" && Array.isArray(turn.toolCalls)
+          ? turn.toolCalls
+              .filter(
+                (call) =>
+                  isPlainObject(call) &&
+                  typeof call.name === "string" &&
+                  call.name.length <= 64 &&
+                  isPlainObject(call.input) &&
+                  JSON.stringify(call.input).length <= MAX_TOOL_INPUT_LENGTH
+              )
+              .slice(0, MAX_HISTORY_TOOL_CALLS)
+              .map((call) => ({ name: call.name, input: call.input }))
+          : [];
+      const content = turn.content.slice(0, maxContent);
+      return toolCalls.length ? { role: turn.role, content, toolCalls } : { role: turn.role, content };
+    });
 }
 
 export interface CopilotToolCall {
@@ -249,7 +290,7 @@ async function callOpenAI(apiKey: string, messages: OpenAIMessage[], state: Fina
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+      model: openAIModel(),
       messages,
       tools: buildToolDefinitions(state),
       tool_choice: "auto",
@@ -261,10 +302,43 @@ async function callOpenAI(apiKey: string, messages: OpenAIMessage[], state: Fina
   return (await response.json()) as OpenAIResponse;
 }
 
+/**
+ * Earlier turns as model messages. The last few answers' tool calls are rerun against the current plan and replayed
+ * as real tool calls and results (the tools are deterministic, so nothing has to be stored or trusted from the
+ * browser). Older answers just list their calls.
+ */
+export function historyToMessages(history: ChatTurn[], state: FinanceState): OpenAIMessage[] {
+  const withTools = history.flatMap((turn, index) => (turn.role === "assistant" && turn.toolCalls?.length ? [index] : []));
+  const replayed = new Set(withTools.slice(-HISTORY_RESULT_TURNS));
+
+  return history.flatMap((turn, index): OpenAIMessage[] => {
+    const calls = turn.role === "assistant" ? (turn.toolCalls ?? []) : [];
+    if (!calls.length) return [{ role: turn.role, content: turn.content }];
+    if (!replayed.has(index)) {
+      const listed = calls.map((call) => `${call.name} ${JSON.stringify(call.input)}`).join("; ");
+      return [{ role: "assistant", content: `${turn.content}\n[Tools used: ${listed}]` }];
+    }
+    const toolCalls = calls.map((call, position) => ({
+      id: `history_${index}_${position}`,
+      type: "function" as const,
+      function: { name: call.name, arguments: JSON.stringify(call.input) }
+    }));
+    return [
+      { role: "assistant", content: null, tool_calls: toolCalls },
+      ...calls.map((call, position): OpenAIMessage => ({
+        role: "tool",
+        tool_call_id: toolCalls[position].id,
+        content: JSON.stringify(executeTool(state, call.name, call.input).output)
+      })),
+      { role: "assistant", content: turn.content }
+    ];
+  });
+}
+
 export async function runOpenAICopilot(apiKey: string, message: string, state: FinanceState, history: ChatTurn[]): Promise<CopilotAnswer> {
   const messages: OpenAIMessage[] = [
     { role: "system", content: `${FINANCIAL_COPILOT_SYSTEM_PROMPT}\n\n${buildStudentContext(state)}` },
-    ...history.map((turn) => ({ role: turn.role, content: turn.content })),
+    ...historyToMessages(history, state),
     { role: "user", content: message }
   ];
   const executions: ToolExecution[] = [];

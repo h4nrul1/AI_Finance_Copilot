@@ -6,7 +6,8 @@
  * the recomputed output is exactly what the model saw, and the production answer shape doesn't have to grow.
  */
 import type { FinanceState, ScenarioSummary } from "@/types/finance";
-import type { ChatTurn, CopilotAnswer } from "@/lib/ai/copilot";
+import type { CopilotAnswer } from "@/lib/ai/copilot";
+import type { HistoryMessage } from "@/lib/ai/chat-history";
 import { executeTool } from "@/lib/ai/tool-registry";
 
 // ---------------------------------------------------------------------------
@@ -87,6 +88,11 @@ export interface Expectation {
   allowTools?: string[];
   /** The copilot should ask a follow-up question and call no tools. */
   clarify?: boolean;
+  /**
+   * Running `tools` is best, but asking a question without calling any tool also passes (e.g. offering to run the
+   * check). Any other tool, or a made-up number (the grounding check), still fails.
+   */
+  orClarify?: boolean;
   /** The copilot should answer without calling any tool (concept questions). */
   noTools?: boolean;
   mustMatch?: RegExp[];
@@ -99,7 +105,8 @@ export interface EvalCase {
   why: string;
   tags: string[];
   question: string;
-  history?: ChatTurn[];
+  /** Earlier messages, as the app saves them (tool calls included). */
+  history?: HistoryMessage[];
   /** Defaults to the demo plan. */
   state?: FinanceState;
   expect: Expectation;
@@ -130,6 +137,15 @@ function recomputeOutputs(state: FinanceState, answer: CopilotAnswer) {
 export function gradeRouting(answer: CopilotAnswer, expect: Expectation): CheckResult[] {
   const called = answer.toolCalls.map((call) => call.name);
   const results: CheckResult[] = [];
+
+  if (expect.orClarify && called.length === 0) {
+    // An offer counts as asking even without a question mark ("If you let me know the date, I can check…").
+    const asks = /\?|\b(let me know|tell me|would you like|want me to|i can (check|run))\b/i.test(answer.message);
+    return [
+      { check: "routing", pass: true, detail: "no tool calls (asking first is allowed)" },
+      { check: "clarify", pass: asks, detail: asks ? "asked before running a tool" : "ran no tool and asked nothing" }
+    ];
+  }
 
   if (expect.clarify || expect.noTools) {
     results.push({
@@ -242,8 +258,12 @@ export function extractClaims(message: string): Claim[] {
 /** Whole-dollar rounding (and cents) of a grounded number is fine; anything else counts as a number the model made up. */
 const DOLLAR_TOLERANCE = 1;
 
-export function gradeGrounding(state: FinanceState, answer: CopilotAnswer, question: string, history: ChatTurn[] = []): CheckResult {
-  const grounded = recomputeOutputs(state, answer).flatMap(({ call, output }) => collectNumbers(output, collectNumbers(call.input, [])));
+export function gradeGrounding(state: FinanceState, answer: CopilotAnswer, question: string, history: HistoryMessage[] = []): CheckResult {
+  // Tool calls from earlier turns count too: their results are part of the conversation.
+  const earlierCalls = history.flatMap((turn) => turn.toolCalls ?? []);
+  const grounded = recomputeOutputs(state, { ...answer, toolCalls: [...earlierCalls, ...answer.toolCalls] }).flatMap(({ call, output }) =>
+    collectNumbers(output, collectNumbers(call.input, []))
+  );
   grounded.push(...numbersInText(question), ...history.flatMap((turn) => numbersInText(turn.content)));
   const known = grounded.map(Math.abs);
 

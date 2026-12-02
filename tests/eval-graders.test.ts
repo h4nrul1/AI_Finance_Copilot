@@ -50,6 +50,26 @@ describe("eval graders", () => {
     expect(gradeRouting(answer("Sure, sounds fine."), { clarify: true }).every((check) => check.pass)).toBe(false);
   });
 
+  it("lets orClarify cases ask first, but not guess or run the wrong tool", () => {
+    const testCase: EvalCase = {
+      id: "t",
+      why: "t",
+      tags: [],
+      question: "Just estimate: if I spend $400 in November, what will I have left?",
+      expect: { tools: [{ name: "check_purchase", args: { amount: eq(400) } }], orClarify: true }
+    };
+    const grade = (message: string, toolCalls: CopilotAnswer["toolCalls"] = []) => gradeAnswer(testCase, demoState, answer(message, toolCalls)).pass;
+    const check = { name: "check_purchase", input: { name: "Purchase", amount: 400, date: "2026-11-15" }, ok: true };
+    const label = (executeTool(demoState, "check_purchase", check.input).output as ScenarioSummary).verdict.label;
+
+    expect(grade(`${label}. Here's the check for $400.`, [check])).toBe(true);
+    expect(grade("I can check the impact of a $400 expense in November. Want me to?")).toBe(true);
+    expect(grade("If you let me know the date, I can check how $400 affects your balance.")).toBe(true);
+    expect(grade("You'd have about $3,200 left.")).toBe(false);
+    expect(grade("Sure.")).toBe(false);
+    expect(grade("You'd end with what your snapshot says.", [{ name: "get_semester_snapshot", input: {}, ok: true }])).toBe(false);
+  });
+
   it("requires the engine's verdict label in the first sentence", () => {
     const { label } = tripVerdict();
     const call = [{ name: "check_purchase", input: TRIP, ok: true }];
@@ -99,6 +119,9 @@ describe("eval dataset", () => {
     for (const testCase of cases) {
       testCase.history?.forEach((turn, index) => expect(turn.role, testCase.id).toBe(index % 2 === 0 ? "user" : "assistant"));
       if (testCase.history?.length) expect(testCase.history.at(-1)?.role, testCase.id).toBe("assistant");
+      for (const call of testCase.history?.flatMap((turn) => turn.toolCalls ?? []) ?? []) {
+        expect(executeTool(testCase.state ?? demoState, call.name, call.input).ok, `${testCase.id}: ${call.name}`).toBe(true);
+      }
     }
   });
 
