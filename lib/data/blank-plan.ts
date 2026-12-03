@@ -5,6 +5,8 @@ export function guessSemester(today: string): Omit<Semester, "currentDate"> {
   const year = Number(today.slice(0, 4));
   const monthDay = today.slice(5);
 
+  // After fall ends, plan for next spring rather than a semester that is already over.
+  if (monthDay > "12-15") return { name: `Spring ${year + 1}`, startDate: `${year + 1}-01-12`, endDate: `${year + 1}-05-10` };
   if (monthDay >= "08-01") return { name: `Fall ${year}`, startDate: `${year}-08-24`, endDate: `${year}-12-15` };
   if (monthDay <= "05-10") return { name: `Spring ${year}`, startDate: `${year}-01-12`, endDate: `${year}-05-10` };
   return { name: `Summer ${year}`, startDate: `${year}-05-18`, endDate: `${year}-08-14` };

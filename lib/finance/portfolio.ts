@@ -1,4 +1,5 @@
 import type { FinanceState, PracticeHolding, PracticePortfolio, PracticeTrade } from "@/types/finance";
+import { currentCash } from "./engine";
 
 export const MIN_TRADE_DOLLARS = 1;
 
@@ -23,13 +24,13 @@ function makeTrade(state: FinanceState, side: PracticeTrade["side"], symbol: str
   return { id: `trade-${count + 1}-${symbol}`, date: state.semester.currentDate, side, symbol, shares, price, amount };
 }
 
-/** Buys `dollars` worth (fractional shares) at `price`, paid from checking. */
+/** Buys `dollars` worth (fractional shares) at `price`, paid from checking. The limit is checking today, after spending logged since it was entered. */
 export function buyShares(state: FinanceState, symbol: string, dollars: number, price: number): TradeResult {
   const problem = priceProblem(price);
   if (problem) return { ok: false, error: problem };
   const amount = roundCents(dollars);
   if (!(amount >= MIN_TRADE_DOLLARS)) return { ok: false, error: `The smallest practice trade is $${MIN_TRADE_DOLLARS}.` };
-  if (amount > state.cash.checking) return { ok: false, error: "That's more than you have in checking." };
+  if (amount > roundCents(currentCash(state))) return { ok: false, error: "That's more than you have in checking." };
 
   const portfolio = getPortfolio(state);
   const shares = roundShares(amount / price);

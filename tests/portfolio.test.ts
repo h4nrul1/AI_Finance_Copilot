@@ -31,6 +31,16 @@ describe("practice buying", () => {
     expect(buyShares(base, "VOO", 100, 0)).toMatchObject({ ok: false });
     expect(base.portfolio).toBeUndefined();
   });
+
+  it("limits buys to checking today, after spending logged since the balance was entered", () => {
+    // $1,000 entered, then a $300 extra purchase logged: $700 is left to invest.
+    const spent: FinanceState = {
+      ...base,
+      transactions: [{ id: "t1", merchant: "Target", date: "2026-10-28", amount: 300, category: "Shopping", pending: true }]
+    };
+    expect(buyShares(spent, "VOO", 701, 500)).toMatchObject({ ok: false, error: "That's more than you have in checking." });
+    expect(expectOk(buyShares(spent, "VOO", 700, 500)).cash.checking).toBe(300);
+  });
 });
 
 describe("practice selling", () => {

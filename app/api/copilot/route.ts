@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         message:
-          "I could not process that request, but the demo is still running. Try asking about weekly spending, a trip, rent, investing, or an ETF.",
+          "I couldn't answer that one. Try asking about weekly spending, a trip, rent, investing, or an ETF.",
         mode: "mock",
         toolCalls: []
       },
