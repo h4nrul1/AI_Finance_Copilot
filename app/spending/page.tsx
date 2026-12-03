@@ -94,7 +94,7 @@ export default function SpendingPage() {
 
       <section className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
         <Card>
-          <CardHeader title="Spending by Category" eyebrow="All logged purchases" />
+          <CardHeader title="Spending by category" eyebrow="All logged purchases" />
           <SpendingChart data={chartData} />
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             {chartData.map((item) => (
@@ -120,7 +120,7 @@ export default function SpendingPage() {
       />
 
       <Card>
-        <CardHeader title="Spending Log" eyebrow={`${filtered.length} of ${state.transactions.length} purchases shown`} />
+        <CardHeader title="Spending log" eyebrow={`${filtered.length} of ${state.transactions.length} purchases shown`} />
         <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_220px]">
           <Input placeholder="Search merchant" value={search} onChange={(event) => setSearch(event.target.value)} />
           <Select value={filter} onChange={(event) => setFilter(event.target.value)}>
@@ -240,7 +240,7 @@ function BudgetToggle({
 function CategoryPaceCard({ pace, monthLabel }: { pace: CategoryPace[]; monthLabel: string }) {
   return (
     <Card>
-      <CardHeader title="This Month vs. Plan" eyebrow={monthLabel} />
+      <CardHeader title="This month vs. plan" eyebrow={monthLabel} />
       {pace.length === 0 ? (
         <p className="text-sm text-muted">Nothing in your plan for this month yet. Add expenses on Semester Plan to track them here.</p>
       ) : (
@@ -321,7 +321,7 @@ function AddPurchaseCard({
 
   return (
     <Card>
-      <CardHeader title="Log a Purchase" eyebrow="Category is suggested from the merchant" />
+      <CardHeader title="Log a purchase" eyebrow="Quick add" />
       <form
         className="grid gap-3"
         onSubmit={(event) => {

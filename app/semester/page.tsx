@@ -65,7 +65,7 @@ export default function SemesterPage() {
               <strong>1. Check your semester dates</strong> below. We guessed them from today&apos;s date.
             </li>
             <li>
-              <strong>2. Enter your checking balance</strong> under Available Money.
+              <strong>2. Enter your checking balance</strong> under Available money.
             </li>
             <li>
               <strong>3. Add your income:</strong> paychecks, family support, scholarship or aid refunds.
@@ -175,7 +175,7 @@ function CashCard() {
 
   return (
     <Card>
-      <CardHeader title="Available Money" eyebrow="Cash position" />
+      <CardHeader title="Available money" eyebrow="Cash position" />
       <div className="grid gap-3 sm:grid-cols-2">
         <NumberField
           id="checking"
@@ -214,7 +214,7 @@ function GoalCard() {
 
   return (
     <Card>
-      <CardHeader title="Semester Goal" eyebrow="Money to keep when finals end" />
+      <CardHeader title="Semester goal" eyebrow="Money to keep when finals end" />
       <div className="flex items-start gap-3">
         <Target className="mt-1 shrink-0 text-moss" size={20} />
         <p className="text-sm leading-6 text-muted">
@@ -263,7 +263,7 @@ function VerdictThresholdsCard() {
 
   return (
     <Card>
-      <CardHeader title="Verdict Thresholds" eyebrow="You decide what counts as tight" />
+      <CardHeader title="Verdict thresholds" eyebrow="You decide what counts as tight" />
       <p className="text-sm leading-6 text-muted">
         Verdicts depend on how much a decision cuts your safe weekly budget (now{" "}
         <strong className="text-ink">{formatCurrency(weekly)}/week</strong>). A 100% cut uses all your spare money and leaves you exactly

@@ -32,7 +32,7 @@ export function AffordabilityWidget({ onResult }: { onResult?: (result: Scenario
 
   return (
     <Card>
-      <CardHeader title="Can I Afford This?" eyebrow="Quick action" />
+      <CardHeader title="Can I afford this?" eyebrow="Quick action" />
       <div className="grid gap-3 sm:grid-cols-[1fr_140px_160px_auto] sm:items-end">
         <div>
           <Label>Purchase</Label>

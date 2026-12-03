@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -18,6 +18,7 @@ import {
   UserRound
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { InlineConfirm } from "@/components/ui/inline-confirm";
 import { Welcome } from "@/components/onboarding/welcome";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { useFinance } from "@/components/providers/finance-provider";
@@ -34,20 +35,20 @@ const nav = [
 ];
 
 /** Pages shown full-screen, without the sidebar and before any plan exists. */
-const FULL_PAGE_PATHS = ["/setup", "/login", "/signup", "/forgot-password", "/auth"];
+const FULL_PAGE_PATHS = ["/welcome", "/setup", "/login", "/signup", "/forgot-password", "/auth"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { state, status, startOver, user, accountsEnabled, guestChosen, signOut } = useFinance();
+  const { state, status, user, accountsEnabled, guestChosen, signOut } = useFinance();
   const isDemo = state.mode !== "personal";
   const semesterOver = !isDemo && state.semester.currentDate > state.semester.endDate;
   const fullPage = FULL_PAGE_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
-  // Signed-out visitors start at the login page until they log in or choose to continue as a guest.
+  // Signed-out visitors start at the landing page, which leads to login, until they log in or choose to continue as a guest.
   const needsLogin = accountsEnabled && status !== "loading" && !user && !guestChosen && !fullPage;
 
   useEffect(() => {
-    if (needsLogin) router.replace("/login");
+    if (needsLogin) router.replace("/welcome");
   }, [needsLogin, router]);
 
   // Login and setup screens render on their own, even while the plan loads.
@@ -56,17 +57,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (status === "loading" || needsLogin) return <div className="min-h-screen" />;
   if (status === "error") return <PlanLoadError onSignOut={signOut} />;
   if (status === "needs-setup") return <Welcome />;
-
-  function confirmStartOver() {
-    const message = isDemo
-      ? "Leave the demo and go back to the start screen?"
-      : user
-        ? "Start over? This deletes the plan saved in your account and can't be undone."
-        : "Start over? This deletes your plan from this browser and can't be undone.";
-    if (window.confirm(message)) {
-      startOver().catch(() => window.alert("Couldn't delete your plan. Check your connection and try again."));
-    }
-  }
 
   return (
     <div className="min-h-screen lg:flex">
@@ -102,18 +92,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="mt-6 hidden rounded-lg border border-line bg-paper p-4 lg:block">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{isDemo ? "Demo plan" : "Your plan"}</p>
-          <p className="mt-2 font-semibold text-ink">{state.student.name || "You"}</p>
-          <p className="text-sm text-muted">{state.semester.name}</p>
-          <p className="mt-1 text-xs text-muted">
-            {isDemo ? `Sample data · fixed date ${formatDate(state.semester.currentDate)}` : `Today is ${formatDate(state.semester.currentDate)}`}
-          </p>
-          <Button variant="secondary" size="sm" className="mt-4 w-full" onClick={confirmStartOver}>
-            <RotateCcw size={15} />
-            {isDemo ? "Leave demo" : "Start over"}
-          </Button>
-        </div>
+        <PlanCard isDemo={isDemo} />
 
         {accountsEnabled ? <AccountStatus /> : null}
       </aside>
@@ -130,6 +109,63 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         ) : null}
         {children}
       </main>
+    </div>
+  );
+}
+
+function PlanCard({ isDemo }: { isDemo: boolean }) {
+  const { state, user, startOver } = useFinance();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function confirmStartOver() {
+    setBusy(true);
+    setError(null);
+    try {
+      // On success the start screen replaces the app, so this card goes away.
+      await startOver();
+    } catch {
+      setError("Couldn't delete your plan. Check your connection and try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-6 hidden rounded-lg border border-line bg-paper p-4 lg:block">
+      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{isDemo ? "Demo plan" : "Your plan"}</p>
+      <p className="mt-2 font-semibold text-ink">{state.student.name || "You"}</p>
+      <p className="text-sm text-muted">{state.semester.name}</p>
+      <p className="mt-1 text-xs text-muted">
+        {isDemo ? `Sample data · fixed date ${formatDate(state.semester.currentDate)}` : `Today is ${formatDate(state.semester.currentDate)}`}
+      </p>
+      {confirming ? (
+        <InlineConfirm
+          className="mt-4"
+          tone={isDemo ? "primary" : "danger"}
+          message={
+            isDemo
+              ? "Leave the demo and go back to the start screen?"
+              : user
+                ? "Start over? This deletes the plan saved in your account and can't be undone."
+                : "Start over? This deletes your plan from this browser and can't be undone."
+          }
+          confirmLabel={isDemo ? "Leave demo" : "Delete plan"}
+          busyLabel={isDemo ? "Leaving..." : "Deleting..."}
+          busy={busy}
+          error={error}
+          onConfirm={confirmStartOver}
+          onCancel={() => {
+            setConfirming(false);
+            setError(null);
+          }}
+        />
+      ) : (
+        <Button variant="secondary" size="sm" className="mt-4 w-full" onClick={() => setConfirming(true)}>
+          <RotateCcw size={15} />
+          {isDemo ? "Leave demo" : "Start over"}
+        </Button>
+      )}
     </div>
   );
 }
