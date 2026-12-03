@@ -35,7 +35,7 @@ export default function OverviewPage() {
             A semester-first view of what you can afford from now through finals.
           </p>
         </div>
-        <Badge tone={healthTone}>{projection.semesterHealth}</Badge>
+        <Badge tone={healthTone} className="self-start sm:self-auto">{projection.semesterHealth}</Badge>
       </header>
 
       <AccuracyCard />
@@ -90,7 +90,7 @@ export default function OverviewPage() {
           tone={week.left >= 0 ? "good" : "warn"}
         />
         <MetricCard
-          label="Next Required Expense"
+          label="Next bill due"
           value={upcomingExpense ? formatCurrency(upcomingExpense.amount) : "None"}
           detail={upcomingExpense ? `${upcomingExpense.name} · ${formatDate(upcomingExpense.date)}` : "No major required expense found"}
           tone="warn"
@@ -99,12 +99,12 @@ export default function OverviewPage() {
 
       <section className="grid gap-5 xl:grid-cols-[1.5fr_0.9fr]">
         <Card>
-          <CardHeader title="Semester Cash Flow" eyebrow="Projected balance by week" />
+          <CardHeader title="Semester cash flow" eyebrow="Projected balance by week" />
           <CashFlowChart baseline={projection} />
         </Card>
 
         <Card>
-          <CardHeader title="Semester Health" eyebrow="Plain English" />
+          <CardHeader title="Semester health" eyebrow="Plain English" />
           <div className="space-y-4">
             <div className="flex items-start gap-3">
               <TrendingUp className="mt-1 text-sage" size={20} />

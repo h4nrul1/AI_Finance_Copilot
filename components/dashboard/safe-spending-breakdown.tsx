@@ -14,7 +14,7 @@ export function SafeSpendingBreakdown({ breakdown }: { breakdown: SafeWeeklyBrea
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-ink">How safe weekly spending is calculated</p>
-          <p className="text-sm text-muted">Deterministic semester model, no AI math.</p>
+          <p className="text-sm text-muted">Calculated from your plan by the app, not by the AI.</p>
         </div>
         <Button variant="secondary" size="sm" onClick={() => setOpen((value) => !value)}>
           <Info size={15} />

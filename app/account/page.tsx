@@ -7,6 +7,7 @@ import { FormMessage, friendlyAuthError, MIN_PASSWORD_LENGTH } from "@/component
 import { useFinance } from "@/components/providers/finance-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { InlineConfirm } from "@/components/ui/inline-confirm";
 import { Input, Label, PasswordInput } from "@/components/ui/input";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 
@@ -109,12 +110,16 @@ function DeleteAccountCard() {
   const { signOut } = useFinance();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   async function deleteAccount() {
-    if (!window.confirm("Delete your account and your saved plan? This can't be undone.")) return;
     setBusy(true);
     setError(null);
-    const response = await fetch("/api/account/delete", { method: "POST" });
+    const response = await fetch("/api/account/delete", { method: "POST" }).catch(() => null);
+    if (!response) {
+      setBusy(false);
+      return setError("Couldn't reach the server. Check your connection and try again.");
+    }
     const result = (await response.json().catch(() => ({}))) as { error?: string };
     setBusy(false);
     if (!response.ok) return setError(result.error ?? "Couldn't delete your account.");
@@ -126,14 +131,25 @@ function DeleteAccountCard() {
     <Card className="border-coral/40">
       <CardHeader title="Delete account" eyebrow="Permanent" />
       <p className="text-sm text-muted">Deletes your login and your saved plan for good.</p>
-      {error ? (
-        <div className="mt-3">
-          <FormMessage tone="error">{error}</FormMessage>
-        </div>
-      ) : null}
-      <Button className="mt-4" variant="danger" onClick={deleteAccount} disabled={busy}>
-        {busy ? "Deleting..." : "Delete my account"}
-      </Button>
+      {confirming ? (
+        <InlineConfirm
+          className="mt-4 max-w-md"
+          message="Delete your account and your saved plan? This can't be undone."
+          confirmLabel="Delete for good"
+          busyLabel="Deleting..."
+          busy={busy}
+          error={error}
+          onConfirm={deleteAccount}
+          onCancel={() => {
+            setConfirming(false);
+            setError(null);
+          }}
+        />
+      ) : (
+        <Button className="mt-4" variant="danger" onClick={() => setConfirming(true)}>
+          Delete my account
+        </Button>
+      )}
     </Card>
   );
 }

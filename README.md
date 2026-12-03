@@ -20,9 +20,9 @@ It ships with realistic seeded data, cash-flow projections, safe weekly spending
 - Semester cash-flow chart using deterministic projections.
 - Semester Plan with per-item and section totals, the safe-spending formula, an editable semester goal, and student-set verdict thresholds.
 - Scenario Lab: a guided builder for purchases, surprise bills, investing, income loss, and bill changes, with a live example and "Add to my plan".
-- "Can I Afford This?" purchase checker.
+- "Can I afford this?" purchase checker.
 - Copilot chat with visible tool usage and a calculation card for every answer, including spending limits ("how much can I spend on X").
-- Spending connected to the plan: **Extra** purchases (in categories the plan doesn't budget for) come out of current cash and this week's budget, and Overview shows how much is left this week. Purchases the plan covers are **Planned** until their category goes over plan for the month; only the part over counts. A "This Month vs. Plan" card shows each category's pace. Students can mark any purchase extra or planned.
+- Spending connected to the plan: **Extra** purchases (in categories the plan doesn't budget for) come out of current cash and this week's budget, and Overview shows how much is left this week. Purchases the plan covers are **Planned** until their category goes over plan for the month; only the part over counts. A "This month vs. plan" card shows each category's pace. Students can mark any purchase extra or planned.
 - Current cash keeps up on its own: planned income and bills dated after the student entered their checking balance are applied to it as their dates pass. Entering a new balance starts fresh.
 
 ## Architecture
@@ -161,7 +161,7 @@ If you change calculations (`lib/finance/*`) or verdict rules, add or update a t
 1. Open Overview.
 2. Show current cash, projected ending cash, safe weekly spending, and the semester cash-flow chart.
 3. Expand "How safe weekly spending is calculated."
-4. Use "Can I Afford This?" for a $500 Chicago trip in November.
+4. Use "Can I afford this?" for a $500 Chicago trip in November.
 5. Open Scenario Lab, open the example, then build an "Income stops" scenario for the campus job and add it to the plan.
 6. Open Copilot and ask: "Can I afford a new laptop?", then "How much can I spend without it getting tight?"
 7. Ask: "What happens if I stop working in October?"

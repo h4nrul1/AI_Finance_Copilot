@@ -17,7 +17,7 @@ export function UpcomingEvents({ events, endDate }: { events: UpcomingEvent[]; e
   return (
     <Card>
       <CardHeader
-        title="Everything Planned Until Finals"
+        title="Everything planned until finals"
         eyebrow={`${events.length} payments through ${formatDate(endDate)}`}
         action={
           <div className="flex gap-4 text-right text-sm">
