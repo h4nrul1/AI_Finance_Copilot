@@ -120,6 +120,12 @@ function eventsSinceBalance(state: FinanceState) {
   return { income: total("income"), expenses: total("expense") };
 }
 
+/** Checking today: the balance entered, plus planned income and expenses since then, minus logged spending since then. */
+export function currentCash(state: FinanceState, impact = budgetImpact(state)) {
+  const since = eventsSinceBalance(state);
+  return state.cash.checking + since.income - since.expenses - spendingSinceBalance(state, impact);
+}
+
 function summarizeSafeWeekly(state: FinanceState, events: CashEvent[], impact: Map<string, number>): SafeWeeklyBreakdown {
   const loggedSpending = spendingSinceBalance(state, impact);
   const since = eventsSinceBalance(state);

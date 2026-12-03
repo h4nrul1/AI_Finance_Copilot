@@ -65,7 +65,7 @@ export function VerdictCard({ verdict, summary, className }: { verdict: Verdict;
               <MathRow label="Safe weekly spending" before={summary.baseline.safeWeeklySpending} after={summary.withChange.safeWeeklySpending} suffix="/wk" />
               <MathRow label="Lowest balance" before={summary.baseline.lowestBalance} after={summary.withChange.lowestBalance} />
               <MathRow label="Safety buffer goal" before={summary.targetEndingBuffer} after={summary.targetEndingBuffer} />
-              <p className="bg-paper px-3 py-2 text-xs text-muted">Calculated by the deterministic semester engine, not the AI.</p>
+              <p className="bg-paper px-3 py-2 text-xs text-muted">Calculated from your plan by the app, not by the AI.</p>
             </div>
           ) : null}
         </div>

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Label, NumberInput, Select } from "@/components/ui/input";
 import { useFinance } from "@/components/providers/finance-provider";
+import { currentCash } from "@/lib/finance/engine";
 import { getPortfolio, MIN_TRADE_DOLLARS, summarizePortfolio } from "@/lib/finance/portfolio";
 import { compareScenarioToBaseline, summarizeScenarioResult } from "@/lib/finance/tools";
 import type { Quote } from "@/lib/market/quotes";
@@ -57,6 +58,8 @@ export function PracticePortfolioCard() {
 
   const portfolio = getPortfolio(state);
   const summary = useMemo(() => summarizePortfolio(portfolio, prices), [portfolio, prices]);
+  // Checking today, after anything logged since the balance was entered. Buys are limited to this.
+  const available = useMemo(() => Math.round(currentCash(state) * 100) / 100, [state]);
 
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [symbol, setSymbol] = useState(PRACTICE_SYMBOLS[0].symbol);
@@ -69,7 +72,7 @@ export function PracticePortfolioCard() {
   const validAmount = Number.isFinite(amount) && amount >= MIN_TRADE_DOLLARS;
 
   const preview = useMemo(() => {
-    if (side !== "buy" || !validAmount || amount > state.cash.checking) return null;
+    if (side !== "buy" || !validAmount || amount > available) return null;
     return compareScenarioToBaseline(state, {
       id: "practice-buy",
       name: `Practice buy: ${symbol}`,
@@ -78,7 +81,7 @@ export function PracticePortfolioCard() {
       amount,
       date: state.semester.currentDate
     });
-  }, [side, validAmount, amount, state, symbol]);
+  }, [side, validAmount, amount, available, state, symbol]);
 
   function submit() {
     if (!price) return;
@@ -97,7 +100,7 @@ export function PracticePortfolioCard() {
     );
   }
 
-  const canSubmit = Boolean(price) && validAmount && (side === "buy" ? amount <= state.cash.checking : Boolean(held) && amount <= heldValue + 0.005);
+  const canSubmit = Boolean(price) && validAmount && (side === "buy" ? amount <= available : Boolean(held) && amount <= heldValue + 0.005);
 
   return (
     <Card>
@@ -117,7 +120,7 @@ export function PracticePortfolioCard() {
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <Tile label="Checking available" value={formatCurrency(state.cash.checking, 2)} />
+        <Tile label="Checking available" value={formatCurrency(available, 2)} />
         <Tile label="Practice portfolio" value={formatCurrency(summary.value, 2)} note={summary.incomplete ? "Some holdings have no price yet" : undefined} />
         <Tile
           label="Total gain / loss"
@@ -182,7 +185,7 @@ export function PracticePortfolioCard() {
             </>
           ) : null}
           {side === "sell" && !held ? " You don't own any of this yet." : ""}
-          {side === "buy" && amount > state.cash.checking ? " That's more than you have in checking." : ""}
+          {side === "buy" && amount > available ? " That's more than you have in checking." : ""}
         </p>
         {message ? <p className={cn("mt-2 text-sm font-semibold", message.tone === "good" ? "text-moss" : "text-coral")}>{message.text}</p> : null}
         {preview ? (

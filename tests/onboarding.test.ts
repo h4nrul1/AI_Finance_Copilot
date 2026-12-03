@@ -9,6 +9,10 @@ describe("new plans", () => {
     expect(guessSemester("2026-10-25")).toEqual({ name: "Fall 2026", startDate: "2026-08-24", endDate: "2026-12-15" });
     expect(guessSemester("2027-02-03")).toEqual({ name: "Spring 2027", startDate: "2027-01-12", endDate: "2027-05-10" });
     expect(guessSemester("2027-06-20")).toEqual({ name: "Summer 2027", startDate: "2027-05-18", endDate: "2027-08-14" });
+    // Dec 15 is fall's last day; from Dec 16 the next term is spring.
+    expect(guessSemester("2026-12-15").name).toBe("Fall 2026");
+    expect(guessSemester("2026-12-16")).toEqual({ name: "Spring 2027", startDate: "2027-01-12", endDate: "2027-05-10" });
+    expect(guessSemester("2026-12-31").name).toBe("Spring 2027");
   });
 
   it("creates an empty personal plan that starts today", () => {

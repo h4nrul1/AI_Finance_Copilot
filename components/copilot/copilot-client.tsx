@@ -49,7 +49,7 @@ const WELCOME: Message = {
   id: "welcome",
   role: "assistant",
   content:
-    "Ask me about affordability, safe weekly spending, semester-end cash, spending categories, or beginner finance concepts. I use deterministic tools for calculations."
+    "Ask me about affordability, safe weekly spending, semester-end cash, spending categories, or beginner finance concepts. Every number I give comes from your plan's calculations, not from the AI guessing."
 };
 
 export function CopilotClient() {
@@ -236,8 +236,7 @@ function CopilotChat({ owner, accountUserId }: { owner: string; accountUserId: s
       reply = {
         id: `a-${Date.now()}`,
         role: "assistant",
-        content: "I could not reach the copilot endpoint. The deterministic app pages still work locally.",
-        mode: "mock"
+        content: "I couldn't get an answer just now. Check your connection and try again. Your plan and the other pages still work."
       };
     }
     const answered = [...asked, reply];
@@ -264,7 +263,7 @@ function CopilotChat({ owner, accountUserId }: { owner: string; accountUserId: s
                 <div className={`max-w-[82%] rounded-lg p-4 ${message.role === "user" ? "bg-moss text-white" : "bg-paper text-ink"}`}>
                   <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.10em] opacity-80">
                     {message.role === "user" ? <User size={14} /> : <Bot size={14} />}
-                    {message.role === "user" ? "You" : `Copilot${message.mode === "openai" ? " · OpenAI" : message.mode === "mock" ? " · Mock" : ""}`}
+                    {message.role === "user" ? "You" : message.mode === "mock" ? "Copilot · Basic mode" : "Copilot"}
                   </div>
                   <p className="whitespace-pre-wrap text-sm leading-6">{message.content}</p>
                   {message.details?.map((detail, index) => (

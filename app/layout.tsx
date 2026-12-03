@@ -5,8 +5,8 @@ import { FinanceProvider } from "@/components/providers/finance-provider";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
-  title: "AI Financial Copilot",
-  description: "Semester-first financial planning demo for college students"
+  title: "SemesterFi",
+  description: "Semester-first money planning for college students"
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
